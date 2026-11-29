@@ -4,8 +4,8 @@ import type { SqlDriver } from "./db/driver.js";
 import { migrate } from "./db/migrations.js";
 
 /**
- * Opens the local database: durable native SQLite on a tablet, in-memory
- * sql.js in a desktop browser (dev only, data is gone on reload).
+ * Opens the local database: native SQLite in the tablet app, sql.js saved
+ * to IndexedDB in a browser (so a reload keeps unsent sales and the pairing).
  */
 export async function openLocalDb(): Promise<SqlDriver> {
 	let db: SqlDriver;
@@ -14,7 +14,21 @@ export async function openLocalDb(): Promise<SqlDriver> {
 		db = await openCapacitorSqlite();
 	} else {
 		const { openSqlJs } = await import("./db/sqljs-driver.js");
-		db = await openSqlJs({ locateFile: () => wasmUrl });
+		const { idbPersistence } = await import("./db/idb-persistence.js");
+		const persist =
+			typeof indexedDB === "undefined"
+				? undefined
+				: await idbPersistence().catch((err) => {
+						console.error(
+							"IndexedDB unavailable; till data won't survive a reload",
+							err,
+						);
+						return undefined;
+					});
+		db = await openSqlJs({
+			locateFile: () => wasmUrl,
+			...(persist && { persist }),
+		});
 	}
 	await migrate(db);
 	return db;

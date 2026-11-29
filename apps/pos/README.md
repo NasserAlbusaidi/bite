@@ -76,7 +76,12 @@ for a role (`receipt`, `kitchen`). It never throws into the sale flow.
 ## Storage drivers
 
 - Tablet: `@capacitor-community/sqlite` (durable, Android and iOS)
-- Browser dev and tests: `sql.js` (in memory, gone on reload)
+- Browser: `sql.js`, the whole file saved to IndexedDB after every change
+  (before the write resolves), so a reload keeps unsent sales, the pairing
+  and the offline PIN check. A failed save is logged and retried on the next
+  write. Use the tablet app for real service: browser storage can still be
+  cleared by the user or the OS.
+- Tests: `sql.js` in memory
 
 ## Commands
 
