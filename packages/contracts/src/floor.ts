@@ -33,10 +33,19 @@ export const FloorArea = z.object({
 	id: Id,
 	name: z.string().trim().min(1).max(40),
 	sortOrder: z.int().min(0).max(999),
-	/** Older clients leave it out; that keeps (or clears to) the full canvas. */
+	/** Null: no walls yet, the whole canvas is the room. */
 	outline: FloorOutline.nullable().default(null),
 });
 export type FloorArea = z.infer<typeof FloorArea>;
+
+/**
+ * An area as a client saves it. `outline` left out (older clients that don't
+ * know about walls) keeps the walls already saved; null clears them.
+ */
+export const FloorAreaInput = FloorArea.extend({
+	outline: FloorOutline.nullable().optional(),
+});
+export type FloorAreaInput = z.infer<typeof FloorAreaInput>;
 
 const Geometry = {
 	x: z
@@ -84,7 +93,7 @@ export type FloorTableInput = z.infer<typeof FloorTableInput>;
  */
 export const PutFloorRequest = z
 	.object({
-		areas: z.array(FloorArea).max(20),
+		areas: z.array(FloorAreaInput).max(20),
 		tables: z.array(FloorTableInput).max(300),
 	})
 	.superRefine((f, ctx) => {

@@ -767,9 +767,19 @@ export function fixtureAdminApi(
 			const before = new Map(
 				(state.floors?.[lid]?.tables ?? []).map((t) => [t.id, t]),
 			);
+			const walls = new Map(
+				(state.floors?.[lid]?.areas ?? []).map((a) => [a.id, a.outline]),
+			);
 			state.floors ??= {};
 			state.floors[lid] = {
-				areas: [...v.areas].sort((a, b) => a.sortOrder - b.sortOrder),
+				// Left out keeps the saved walls, like the API.
+				areas: [...v.areas]
+					.map((a) => ({
+						...a,
+						outline:
+							a.outline === undefined ? (walls.get(a.id) ?? null) : a.outline,
+					}))
+					.sort((a, b) => a.sortOrder - b.sortOrder),
 				tables: v.tables
 					.map((t) => {
 						const old = before.get(t.id);

@@ -98,7 +98,7 @@ describe.runIf(ownerUrl)("floor plan", () => {
 		expect(got.tables.find((t) => t.id === t2)?.label).toBe("1");
 	});
 
-	it("keeps an area's walls, and an area saved without walls has none", async () => {
+	it("keeps an area's walls, even through a save from a client that predates them", async () => {
 		const walls = plan(["1", "2"]);
 		const outline = [
 			{ x: 2, y: 2 },
@@ -112,11 +112,18 @@ describe.runIf(ownerUrl)("floor plan", () => {
 		const got = (await (await put(h, h.A.loc, walls)).json()) as Floor;
 		expect(got.areas[0]?.outline).toEqual(outline);
 		expect(got.areas[1]?.outline).toBeNull();
-		// An older client that doesn't know about walls leaves the field out.
+		// An older client that doesn't know about walls leaves the field out:
+		// the walls stay.
 		const legacy = plan(["1", "2"]);
 		for (const a of legacy.areas) delete (a as { outline?: unknown }).outline;
 		const old = (await (await put(h, h.A.loc, legacy)).json()) as Floor;
-		expect(old.areas[0]?.outline).toBeNull();
+		expect(old.areas[0]?.outline).toEqual(outline);
+		expect(old.areas[1]?.outline).toBeNull();
+		// Null on purpose clears them.
+		const cleared = (await (
+			await put(h, h.A.loc, plan(["1", "2"]))
+		).json()) as Floor;
+		expect(cleared.areas[0]?.outline).toBeNull();
 		// Two corners is not a room.
 		const bad = plan(["1", "2"]);
 		bad.areas[0] = { ...bad.areas[0]!, outline: outline.slice(0, 2) };
