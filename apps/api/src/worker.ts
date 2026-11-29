@@ -1,5 +1,8 @@
 import { createDb } from "@bite/db";
 import { startWorker } from "./jobs/worker.js";
+import { jsonLogger } from "./lib/log.js";
+
+const log = jsonLogger();
 
 /**
  * Background worker. WORKER_DATABASE_URL must be a login in bite_system
@@ -11,9 +14,9 @@ const { db, client } = createDb(url, { max: 4 });
 const boss = await startWorker({
 	connectionString: url,
 	db,
-	log: (m) => console.log(m),
+	log: (m) => log(m.startsWith("pg-boss error") ? "error" : "info", m),
 });
-console.log("worker started");
+log("info", "worker started");
 
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
 	process.on(sig, async () => {

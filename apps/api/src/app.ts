@@ -1,8 +1,10 @@
 import { ORG_HEADER } from "@bite/contracts";
+import { sql } from "@bite/db/orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv, Deps } from "./env.js";
 import { notFound, onError } from "./lib/errors.js";
+import { requestLog } from "./middleware/request-log.js";
 import { accountRoutes } from "./routes/account.js";
 import { adminRoutes } from "./routes/admin.js";
 import { cartRoutes } from "./routes/carts.js";
@@ -28,7 +30,24 @@ export function createApp(deps: Deps) {
 			c.set("deps", deps);
 			await next();
 		})
-		.get("/health", (c) => c.json({ ok: true }))
+		.use(requestLog)
+		// For uptime monitors: 503 when the database doesn't answer.
+		.get("/health", async (c) => {
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			try {
+				await Promise.race([
+					deps.db.execute(sql`select 1`),
+					new Promise((_, reject) => {
+						timer = setTimeout(() => reject(new Error("db timeout")), 2000);
+					}),
+				]);
+				return c.json({ ok: true });
+			} catch {
+				return c.json({ ok: false, db: "down" }, 503);
+			} finally {
+				clearTimeout(timer);
+			}
+		})
 		// Back office runs on its own origin and authenticates with a cookie.
 		.use("/v1/auth/*", backOfficeCors)
 		.use("/v1/account/*", backOfficeCors)

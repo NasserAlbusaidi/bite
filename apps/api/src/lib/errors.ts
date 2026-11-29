@@ -2,6 +2,8 @@ import type { ErrorBody, ErrorCode } from "@bite/contracts";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError } from "zod";
+import type { AppEnv } from "../env.js";
+import { errorFields } from "./log.js";
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
 	bad_request: 400,
@@ -39,7 +41,7 @@ export function errorBody(err: ApiError): ErrorBody {
 	};
 }
 
-export function onError(err: Error, c: Context) {
+export function onError(err: Error, c: Context<AppEnv>) {
 	if (err instanceof ApiError) return c.json(errorBody(err), err.status);
 	if (err instanceof ZodError) {
 		return c.json(
@@ -62,7 +64,17 @@ export function onError(err: Error, c: Context) {
 			422,
 		);
 	}
-	console.error(err);
+	const log = c.get("deps")?.log;
+	if (log) {
+		log("error", "unhandled", {
+			reqId: c.get("requestId"),
+			method: c.req.method,
+			route: c.req.routePath,
+			...errorFields(err),
+		});
+	} else {
+		console.error(err);
+	}
 	return c.json(errorBody(new ApiError("internal", "internal error")), 500);
 }
 
