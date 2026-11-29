@@ -1,4 +1,4 @@
-import type { Order, PaymentMethod } from "@bite/contracts";
+import type { Order, PaymentMethod, ReceiptHeader } from "@bite/contracts";
 import type { Minor } from "@bite/core";
 import type { Lang } from "../i18n/i18n.js";
 import { translate } from "../i18n/i18n.js";
@@ -60,7 +60,10 @@ export function receiptFor(
 		timeZone: string;
 		lang: Lang;
 		dir: Ticket["dir"];
+		/** The device name: the header's fallback on servers without one. */
 		locationName: string;
+		/** Seller details from the menu snapshot. */
+		header?: ReceiptHeader | undefined;
 		/** Signed: refunds are negative and print as such. */
 		payments: { method: PaymentMethod; amount: number }[];
 		change?: number;
@@ -72,7 +75,13 @@ export function receiptFor(
 	const t = receipt(
 		{
 			...base(order, opts.timeZone, lang),
-			locationName: opts.locationName,
+			locationName: opts.header?.businessName ?? opts.locationName,
+			...(opts.header && {
+				branchName: opts.header.branchName,
+				address: opts.header.address,
+				phone: opts.header.phone,
+				vatNumber: opts.header.vatNumber,
+			}),
 			subtotal: order.subtotal as Minor,
 			discountTotal: order.discountTotal as Minor,
 			taxTotal: order.taxTotal as Minor,

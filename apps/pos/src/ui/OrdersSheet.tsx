@@ -1,4 +1,4 @@
-import type { Order } from "@bite/contracts";
+import type { Order, ReceiptHeader } from "@bite/contracts";
 import { businessDate, formatDecimal, type Minor } from "@bite/core";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -52,6 +52,7 @@ export function OrdersSheet(props: {
 	const { db, sync, member, print, device } = useServices();
 	const { t, lang, dir } = useI18n();
 	const [place, setPlace] = useState<Place | null>(null);
+	const [header, setHeader] = useState<ReceiptHeader | undefined>();
 	const [view, setView] = useState<OrdersView>(props.initialView ?? "today");
 	const dayOffset = view === "yesterday" ? 1 : 0;
 	const [search, setSearch] = useState("");
@@ -70,7 +71,8 @@ export function OrdersSheet(props: {
 	const canDrawer = member.role === "manager" || member.role === "cashier";
 
 	useEffect(() => {
-		void loadMenu(db).then((m) =>
+		void loadMenu(db).then((m) => {
+			setHeader(m?.receipt);
 			setPlace(
 				m
 					? {
@@ -78,8 +80,8 @@ export function OrdersSheet(props: {
 							dayCutoffMinutes: m.location.dayCutoffMinutes,
 						}
 					: null,
-			),
-		);
+			);
+		});
 	}, [db]);
 
 	const day = place
@@ -164,6 +166,7 @@ export function OrdersSheet(props: {
 					lang,
 					dir,
 					locationName: device.name,
+					header,
 					payments: after.payments.filter((p) => p.state === "succeeded"),
 					openDrawer: after.payments.some(
 						(p) => p.amount < 0 && p.method === "cash",
@@ -223,6 +226,7 @@ export function OrdersSheet(props: {
 					lang,
 					dir,
 					locationName: device.name,
+					header,
 					payments: (after?.payments ?? []).filter(
 						(p) => p.state === "succeeded",
 					),
@@ -267,6 +271,7 @@ export function OrdersSheet(props: {
 					lang,
 					dir,
 					locationName: device.name,
+					header,
 					payments: settled,
 					reprint: true,
 				}),

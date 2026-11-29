@@ -90,6 +90,60 @@ describe("receipt", () => {
 	});
 });
 
+describe("receipt header", () => {
+	const base = {
+		...order,
+		subtotal: minor(3600),
+		discountTotal: minor(0),
+		taxTotal: minor(171),
+		total: minor(3600),
+		payments: [{ label: "Card", amount: minor(3600) }],
+	};
+
+	it("is a simplified tax invoice with seller name, branch, address and VAT no.", () => {
+		const text = ascii(
+			encodeText(
+				receipt(
+					{
+						...base,
+						locationName: "Sourdough",
+						branchName: "Azaiba",
+						address: "Way 3013, Azaiba",
+						phone: "+968 9000 0000",
+						vatNumber: "OM1100000000",
+					},
+					ticketLabels("en"),
+				),
+				{ columns: 42 },
+			),
+		);
+		for (const s of [
+			"Sourdough",
+			"Azaiba",
+			"Way 3013, Azaiba",
+			"+968 9000 0000",
+			"VAT no.: OM1100000000",
+			"Simplified tax invoice",
+		]) {
+			expect(text).toContain(s);
+		}
+	});
+
+	it("without a VAT number it is a plain receipt", () => {
+		const text = ascii(
+			encodeText(
+				receipt(
+					{ ...base, locationName: "Sourdough", branchName: "Sourdough" },
+					ticketLabels("en"),
+				),
+				{ columns: 42 },
+			),
+		);
+		expect(text).not.toContain("tax invoice");
+		expect(text.match(/Sourdough/g)).toHaveLength(1);
+	});
+});
+
 describe("escpos", () => {
 	it("pads pairs to the column width and truncates long labels", () => {
 		expect(pair("Total", "4.500", 20)).toBe("Total          4.500");

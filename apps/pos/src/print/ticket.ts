@@ -58,6 +58,7 @@ export type TicketLabels = {
 	paid: string;
 	change: string;
 	vatNumber: string;
+	taxInvoice: string;
 	thanks: string;
 	currency: string;
 };
@@ -145,7 +146,13 @@ export function kitchenTicket(
 }
 
 export type ReceiptInput = TicketOrderInput & {
+	/** The business's name, printed big on top. */
 	locationName: string;
+	/** Printed under the name when it says something the name doesn't. */
+	branchName?: string | null;
+	address?: string | null;
+	phone?: string | null;
+	/** Set = the receipt is a simplified tax invoice. */
 	vatNumber?: string | null;
 	subtotal: Minor;
 	discountTotal: Minor;
@@ -171,12 +178,23 @@ export function receipt(
 			size: 2,
 		},
 	];
+	if (r.branchName && r.branchName !== r.locationName) {
+		blocks.push({ kind: "text", text: r.branchName, align: "center" });
+	}
+	for (const line of [r.address, r.phone]) {
+		if (line?.trim()) {
+			blocks.push({ kind: "text", text: line.trim(), align: "center" });
+		}
+	}
 	if (r.vatNumber) {
-		blocks.push({
-			kind: "text",
-			text: `${l.vatNumber}: ${r.vatNumber}`,
-			align: "center",
-		});
+		blocks.push(
+			{
+				kind: "text",
+				text: `${l.vatNumber}: ${r.vatNumber}`,
+				align: "center",
+			},
+			{ kind: "text", text: l.taxInvoice, align: "center", bold: true },
+		);
 	}
 	blocks.push(
 		{ kind: "text", text: `#${r.ticketNumber}`, align: "center", bold: true },
