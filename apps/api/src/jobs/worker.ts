@@ -33,7 +33,11 @@ export async function startWorker(opts: {
 		connectionString: opts.connectionString,
 		schema: "pgboss",
 	});
-	boss.on("error", (err) => opts.log?.(`pg-boss error: ${String(err)}`));
+	boss.on("error", (err) =>
+		opts.log?.(
+			`pg-boss error: ${err instanceof Error ? err.message : JSON.stringify(err)}`,
+		),
+	);
 	await boss.start();
 	for (const [name, { cron, task }] of Object.entries(SCHEDULES)) {
 		await boss.createQueue(name);
