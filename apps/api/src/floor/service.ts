@@ -36,6 +36,7 @@ export async function loadFloor(tx: Tx, locationId: string): Promise<Floor> {
 			id: a.id,
 			name: a.name,
 			sortOrder: a.sortOrder,
+			outline: a.outline ?? null,
 		})),
 		tables: tables.map((t) => ({
 			id: t.id,
@@ -102,16 +103,23 @@ export async function saveFloor(
 				...(areaIds.length ? [notInArray(floorAreas.id, areaIds)] : []),
 			),
 		);
-	if (f.areas.length) {
+	// An area sent without `outline` (a client that predates walls) keeps the
+	// walls already saved; one sent with it, null included, overwrites them.
+	for (const keepWalls of [false, true]) {
+		const areas = f.areas.filter(
+			(a) => (a.outline === undefined) === keepWalls,
+		);
+		if (!areas.length) continue;
 		await tx
 			.insert(floorAreas)
 			.values(
-				f.areas.map((a) => ({
+				areas.map((a) => ({
 					id: a.id,
 					orgId,
 					locationId,
 					name: a.name,
 					sortOrder: a.sortOrder,
+					outline: a.outline ?? null,
 				})),
 			)
 			.onConflictDoUpdate({
@@ -119,6 +127,7 @@ export async function saveFloor(
 				set: {
 					name: sql`excluded.name`,
 					sortOrder: sql`excluded.sort_order`,
+					...(keepWalls ? {} : { outline: sql`excluded.outline` }),
 					updatedAt: sql`now()`,
 				},
 			});
