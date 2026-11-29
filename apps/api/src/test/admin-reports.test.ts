@@ -162,7 +162,7 @@ describe.runIf(ownerUrl)("admin reports", () => {
 	const get = (who: "owner" | "manager", path: string) =>
 		h.app.request(`/v1/admin${path}`, { headers: h.logins.A[who] });
 
-	it("sums the day, skipping cancelled orders, netting refunds", async () => {
+	it("sums the day, skipping cancelled and unpaid orders, netting refunds", async () => {
 		const res = await get(
 			"manager",
 			`/reports/sales?locationId=${h.A.loc}&from=${DAY}&to=${DAY}`,
@@ -172,12 +172,13 @@ describe.runIf(ownerUrl)("admin reports", () => {
 			locationId: h.A.loc,
 			from: DAY,
 			to: DAY,
-			orderCount: 2,
-			gross: 4500,
+			// o2 is unpaid (waiting at the counter): not a sale yet.
+			orderCount: 1,
+			gross: 3000,
 			discounts: 300,
-			tax: 200,
-			total: 4200,
-			net: 4000,
+			tax: 129,
+			total: 2700,
+			net: 2571,
 			byMethod: [{ method: "card", amount: 2200, count: 2 }],
 			tips: 200,
 			refunds: 500,
@@ -186,8 +187,8 @@ describe.runIf(ownerUrl)("admin reports", () => {
 				{
 					productId: h.A.prod,
 					name: { en: "Latte a" },
-					quantity: 3,
-					revenue: 4200,
+					quantity: 2,
+					revenue: 2700,
 				},
 			],
 		});
@@ -277,22 +278,17 @@ describe.runIf(ownerUrl)("admin reports", () => {
 		const t = (await res.json()) as Record<string, unknown>;
 		expect(t.days).toEqual([
 			{ date: "2026-03-01", orders: 0, net: 0, total: 0 },
-			{ date: DAY, orders: 2, net: 4000, total: 4200 },
+			{ date: DAY, orders: 1, net: 2571, total: 2700 },
 		]);
 		// Muscat is UTC+4; 2026-03-02 is a Monday (0).
-		expect(t.heat).toEqual(
-			expect.arrayContaining([
-				{ weekday: 0, hour: 12, orders: 1, net: 2571 },
-				{ weekday: 0, hour: 13, orders: 1, net: 1429 },
-			]),
-		);
-		expect(t.bySource).toEqual([{ source: "counter", orders: 2, net: 4000 }]);
+		expect(t.heat).toEqual([{ weekday: 0, hour: 12, orders: 1, net: 2571 }]);
+		expect(t.bySource).toEqual([{ source: "counter", orders: 1, net: 2571 }]);
 		expect(t.byCategory).toEqual([
 			{
 				categoryId: h.A.cat,
 				name: expect.objectContaining({ en: expect.any(String) }),
-				quantity: 3,
-				revenue: 4200,
+				quantity: 2,
+				revenue: 2700,
 			},
 		]);
 		expect(t.prep).toEqual({ count: 1, medianMinutes: 6, p90Minutes: 6 });

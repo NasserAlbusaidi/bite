@@ -10,26 +10,73 @@ import {
 let sqlPromise: Promise<SqlJsStatic> | undefined;
 
 /**
- * sql.js driver: in-memory SQLite in WASM. Used for `vite dev` in a browser
- * and for unit tests in Node. Not durable on its own; persistence on the
- * tablet comes from the Capacitor driver.
+ * Where a browser till keeps its database between reloads. `save` gets the
+ * whole file after every change and must not resolve before it is stored.
+ */
+export interface SqlJsPersistence {
+	load(): Promise<Uint8Array | null>;
+	save(bytes: Uint8Array): Promise<void>;
+}
+
+/**
+ * sql.js driver: SQLite in WASM. Used by the till in a browser and by unit
+ * tests in Node. With `persist` (IndexedDB in a browser) every change is
+ * saved before the write resolves, so a reload keeps unsent sales, the
+ * pairing and the offline PIN check. Without it, memory only (tests).
+ * The tablet app uses the Capacitor driver instead.
  */
 export async function openSqlJs(opts?: {
 	locateFile?: (file: string) => string;
+	persist?: SqlJsPersistence;
 }): Promise<SqlDriver> {
 	sqlPromise ??= initSqlJs(
 		opts?.locateFile ? { locateFile: opts.locateFile } : undefined,
 	);
 	const SQL = await sqlPromise;
-	return new SqlJsDriver(new SQL.Database());
+	const saved = opts?.persist ? await opts.persist.load() : null;
+	return new SqlJsDriver(
+		saved ? new SQL.Database(saved) : new SQL.Database(),
+		opts?.persist,
+	);
 }
 
 class SqlJsDriver implements SqlDriver {
 	private readonly mutex = new Mutex();
 	private inTx = false;
 
-	constructor(private readonly db: Database) {
+	constructor(
+		private readonly db: Database,
+		private readonly persist?: SqlJsPersistence,
+	) {
 		db.run("PRAGMA foreign_keys = ON");
+	}
+
+	private changes(): number {
+		const r = this.db.exec("SELECT total_changes()");
+		return Number(r[0]?.values[0]?.[0] ?? 0);
+	}
+
+	/** A save failed; the next write saves even if it changes nothing. */
+	private unsaved = false;
+
+	/**
+	 * Save the file if anything changed since `before`. Runs under the mutex.
+	 * A failed save never fails the write (it is committed in memory and the
+	 * outbox still sends it); it is retried on the next write.
+	 */
+	private async flush(before: number) {
+		if (!this.persist) return;
+		if (!this.unsaved && this.changes() === before) return;
+		const bytes = this.db.export();
+		// export() can reset connection pragmas.
+		this.db.run("PRAGMA foreign_keys = ON");
+		try {
+			await this.persist.save(bytes);
+			this.unsaved = false;
+		} catch (err) {
+			this.unsaved = true;
+			console.error("local database not saved", err);
+		}
 	}
 
 	private readonly exec: SqlExecutor = {
@@ -53,7 +100,11 @@ class SqlJsDriver implements SqlDriver {
 	};
 
 	run(sql: string, params?: readonly SqlValue[]) {
-		return this.mutex.lock(() => this.exec.run(sql, params));
+		return this.mutex.lock(async () => {
+			const before = this.persist ? this.changes() : 0;
+			await this.exec.run(sql, params);
+			await this.flush(before);
+		});
 	}
 
 	all<T extends Row = Row>(sql: string, params?: readonly SqlValue[]) {
@@ -62,7 +113,10 @@ class SqlJsDriver implements SqlDriver {
 
 	async execScript(sql: string) {
 		await this.mutex.lock(async () => {
+			const before = this.persist ? this.changes() : 0;
 			this.db.exec(sql);
+			// DDL doesn't count as a change: always save after a script.
+			await this.flush(before - 1);
 		});
 	}
 
@@ -70,17 +124,20 @@ class SqlJsDriver implements SqlDriver {
 		return this.mutex.lock(async () => {
 			if (this.inTx) throw new Error("Nested transactions are not supported");
 			this.inTx = true;
+			const before = this.persist ? this.changes() : 0;
 			this.db.run("BEGIN IMMEDIATE");
+			let out: T;
 			try {
-				const out = await fn(this.exec);
+				out = await fn(this.exec);
 				this.db.run("COMMIT");
-				return out;
 			} catch (err) {
 				this.db.run("ROLLBACK");
 				throw err;
 			} finally {
 				this.inTx = false;
 			}
+			await this.flush(before);
+			return out;
 		});
 	}
 

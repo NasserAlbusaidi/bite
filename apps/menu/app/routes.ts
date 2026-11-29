@@ -5,6 +5,10 @@ export default [
 	index("routes/landing.tsx"),
 	route("ar", "routes/landing.tsx", { id: "landing-ar" }),
 	route(":slug", "routes/lang-redirect.tsx"),
+	// QR stickers printed by the legacy app point at /menu/{slug}.
+	route("menu/:slug", "routes/lang-redirect.tsx", {
+		id: "legacy-menu-redirect",
+	}),
 	// Shared group links carry no language, so each guest gets their own.
 	route(":slug/group/:token", "routes/lang-redirect.tsx", {
 		id: "group-lang-redirect",

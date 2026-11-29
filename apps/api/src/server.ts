@@ -2,6 +2,7 @@ import { createDb } from "@bite/db";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { createAuth } from "./auth/better-auth.js";
+import { errorFields, jsonLogger } from "./lib/log.js";
 import { PinLimiter } from "./lib/pin-limiter.js";
 import { diskStore } from "./lib/uploads.js";
 import { RealtimeHub } from "./realtime/hub.js";
@@ -55,8 +56,14 @@ const realtime = new RealtimeHub();
 // postgres.js keeps a dedicated connection for LISTEN and re-listens after reconnects.
 await realtime.start((channel, fn) => client.listen(channel, fn));
 
+const log = jsonLogger();
+process.on("unhandledRejection", (err) =>
+	log("error", "unhandledRejection", errorFields(err)),
+);
+
 const app = createApp({
 	db,
+	log,
 	staffTokenSecret,
 	pinLimiter: new PinLimiter(),
 	realtime,
@@ -68,5 +75,16 @@ const app = createApp({
 	publicApiUrl: required("PUBLIC_API_URL"),
 });
 const port = Number(process.env.PORT ?? 3000);
-serve({ fetch: app.fetch, port });
-console.log(`api listening on :${port}`);
+const server = serve({ fetch: app.fetch, port });
+log("info", "api listening", { port });
+
+// Docker sends SIGTERM on deploy: finish in-flight requests, then exit.
+for (const sig of ["SIGINT", "SIGTERM"] as const) {
+	process.on(sig, () => {
+		log("info", "shutting down", { signal: sig });
+		server.close(() => {
+			void client.end({ timeout: 5 }).finally(() => process.exit(0));
+		});
+		setTimeout(() => process.exit(0), 10_000).unref();
+	});
+}

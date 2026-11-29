@@ -17,6 +17,7 @@ export function ticketLabels(lang: Lang): TicketLabels {
 		paid: t("money.paid"),
 		change: t("money.change"),
 		vatNumber: t("money.vatNumber"),
+		taxInvoice: t("receipt.taxInvoice"),
 		thanks: t("receipt.thanks"),
 		currency: t("money.currency"),
 	};

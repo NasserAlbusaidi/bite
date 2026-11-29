@@ -103,8 +103,23 @@ export const MenuPromotion = z.object({
  * Archived and hidden products are excluded; 86'd products are included with
  * isAvailable=false so the POS can grey them out.
  */
+/**
+ * What a receipt must say about the seller. With a VAT number the receipt
+ * is a simplified tax invoice (Oman VAT: seller name, address, VATIN).
+ */
+export const ReceiptHeader = z.object({
+	businessName: z.string(),
+	branchName: z.string(),
+	address: z.string().nullable(),
+	phone: z.string().nullable(),
+	vatNumber: z.string().nullable(),
+});
+export type ReceiptHeader = z.infer<typeof ReceiptHeader>;
+
 export const MenuSnapshot = z.object({
 	location: LocationPricing,
+	/** Absent from servers older than receipt headers. */
+	receipt: ReceiptHeader.optional(),
 	/** Changes whenever anything in the snapshot changes. Use as ETag. */
 	menuVersion: z.string(),
 	generatedAt: Instant,

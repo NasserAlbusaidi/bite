@@ -250,6 +250,7 @@ export function TillScreen() {
 					lang,
 					dir,
 					locationName: device.name,
+					header: snap.receipt,
 					payments: receiptPayments,
 					change: res.change,
 					openDrawer: res.payments.some((p) => p.method === "cash"),

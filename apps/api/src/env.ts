@@ -1,5 +1,6 @@
 import type { Db } from "@bite/db";
 import type { Auth } from "./auth/better-auth.js";
+import type { Logger } from "./lib/log.js";
 import type { PinLimiter } from "./lib/pin-limiter.js";
 import type { UploadStore } from "./lib/uploads.js";
 import type { RealtimeHub } from "./realtime/hub.js";
@@ -7,6 +8,8 @@ import type { ServiceRequestStore } from "./service/requests.js";
 
 export type Deps = {
 	db: Db;
+	/** Structured logs. Absent (tests): nothing is logged. */
+	log?: Logger;
 	/** HMAC key for staff tokens. >= 32 bytes. */
 	staffTokenSecret: string;
 	pinLimiter: PinLimiter;
@@ -83,6 +86,7 @@ export type AdminCtx = SessionCtx & {
 export type AppEnv = {
 	Variables: {
 		deps: Deps;
+		requestId: string;
 		device: DeviceCtx;
 		staff: StaffCtx;
 		session: SessionCtx;

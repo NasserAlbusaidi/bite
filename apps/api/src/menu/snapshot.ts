@@ -7,6 +7,7 @@ const {
 	categories,
 	locations,
 	modifierGroups,
+	orgs,
 	modifierOptions,
 	productLocationSettings,
 	productModifierGroups,
@@ -36,6 +37,10 @@ export async function loadMenuSnapshot(
 		.from(locations)
 		.where(eq(locations.id, locationId));
 	if (!loc) return null;
+	const [org] = await tx
+		.select({ name: orgs.name })
+		.from(orgs)
+		.where(eq(orgs.id, loc.orgId));
 
 	const [cats, prods, groupLinks, groups, options, promos] = await Promise.all([
 		tx
@@ -107,6 +112,13 @@ export async function loadMenuSnapshot(
 			taxBps: loc.taxBps,
 			timezone: loc.timezone,
 			dayCutoffMinutes: loc.dayCutoffMinutes,
+		},
+		receipt: {
+			businessName: org?.name ?? loc.name,
+			branchName: loc.name,
+			address: loc.address,
+			phone: loc.phone,
+			vatNumber: loc.vatNumber,
 		},
 		categories: cats.map((c) => ({
 			id: c.id,

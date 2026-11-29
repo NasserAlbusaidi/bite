@@ -147,6 +147,13 @@ const csvCell = (v: string | number | null) => {
 
 // ---------------------------------------------------------------- sales report
 
+/**
+ * An order is a sale once it is fully paid. Unpaid QR orders waiting at the
+ * counter and open table tabs are not sales yet (they may never be paid).
+ * Refunded orders stay in: their refunds are reported on their own line.
+ */
+const SOLD = ["paid", "partially_refunded", "refunded"] as const;
+
 async function salesReport(
 	tx: Tx,
 	q: { locationId: string; from: string; to: string },
@@ -155,6 +162,7 @@ async function salesReport(
 		eq(orders.locationId, q.locationId),
 		between(orders.businessDate, q.from, q.to),
 		ne(orders.fulfillmentStatus, "cancelled"),
+		inArray(orders.paymentStatus, SOLD),
 	);
 	const [totals] = await tx
 		.select({
@@ -256,6 +264,7 @@ async function trendsReport(
 		eq(orders.locationId, q.locationId),
 		between(orders.businessDate, q.from, q.to),
 		ne(orders.fulfillmentStatus, "cancelled"),
+		inArray(orders.paymentStatus, SOLD),
 	);
 	const netSum = sql<string>`coalesce(sum(${orders.total} - ${orders.taxTotal}), 0)`;
 	const count = sql<number>`count(*)::int`;

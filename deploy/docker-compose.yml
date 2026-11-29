@@ -1,0 +1,133 @@
+# Production: one server runs everything. See deploy/README.md.
+#   cp deploy/.env.example deploy/.env   (fill it in)
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+name: bite
+
+x-api-env: &api-env
+  DATABASE_URL: postgres://bite_api:${BITE_API_DB_PASSWORD}@postgres:5432/bite
+  DATABASE_OWNER_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/bite
+  WORKER_DATABASE_URL: postgres://bite_worker:${BITE_WORKER_DB_PASSWORD}@postgres:5432/bite
+  STAFF_TOKEN_SECRET: ${STAFF_TOKEN_SECRET}
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+  PUBLIC_API_URL: https://${API_HOST}
+  ADMIN_ORIGINS: https://${ADMIN_HOST}
+  PLAN_ENFORCEMENT: ${PLAN_ENFORCEMENT:-off}
+  BITE_API_DB_PASSWORD: ${BITE_API_DB_PASSWORD}
+  BITE_WORKER_DB_PASSWORD: ${BITE_WORKER_DB_PASSWORD}
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "10" }
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: bite
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 30
+    logging: *logging
+
+  # Roles + migrations, then exits. Runs before every API start.
+  migrate:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: migrate }
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+    logging: *logging
+
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+    restart: unless-stopped
+    environment: *api-env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    logging: *logging
+
+  worker:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: worker }
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    logging: *logging
+
+  menu:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: menu
+      args: { MENU_HOST: "${MENU_HOST}" }
+    restart: unless-stopped
+    environment:
+      BITE_API_URL: http://api:3000
+      BITE_ADMIN_URL: https://${ADMIN_HOST}
+    depends_on: [api]
+    logging: *logging
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+      args: { API_HOST: "${API_HOST}", MENU_HOST: "${MENU_HOST}" }
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      API_HOST: ${API_HOST:?set API_HOST}
+      MENU_HOST: ${MENU_HOST:?set MENU_HOST}
+      ADMIN_HOST: ${ADMIN_HOST:?set ADMIN_HOST}
+      POS_HOST: ${POS_HOST:?set POS_HOST}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [api, menu]
+    logging: *logging
+
+  # Nightly database + photo backup, copied off the box. See deploy/backup.sh.
+  backup:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: backup }
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: bite
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-23}
+      BACKUP_RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:-}
+      BACKUP_HEALTHCHECK_URL: ${BACKUP_HEALTHCHECK_URL:-}
+    volumes:
+      - ./backups:/backups
+      - uploads:/data/uploads:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+
+volumes:
+  pg:
+  uploads:
+  caddy-data:
+  caddy-config:
