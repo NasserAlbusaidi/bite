@@ -6,7 +6,9 @@ import { loadPlaces } from "../lib/places";
 import { selectedLocationId } from "../lib/selected-location";
 import {
 	type GuideStepKey,
+	saveStatus,
 	setTicked,
+	setupFacts,
 	setupGuide,
 	tickedSteps,
 } from "../lib/setup-guide";
@@ -24,6 +26,10 @@ export async function clientLoader() {
 		locationId ? api.devices(locationId) : Promise.resolve([]),
 	]);
 	const location = locations.find((l) => l.id === locationId);
+	// This page holds everything the guide needs, so it also refreshes the
+	// progress the sidebar card draws from (one that was "all done" included).
+	if (location)
+		saveStatus(location.id, setupFacts({ location, menu, staff, devices }));
 	return { location, menu, staff, devices };
 }
 

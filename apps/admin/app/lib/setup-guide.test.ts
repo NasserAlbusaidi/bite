@@ -1,11 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
 	AdminDevice,
 	AdminLocationSettings,
 	AdminMenu,
 	AdminStaff,
 } from "./contracts";
-import { type GuideStep, nextStep, setupGuide } from "./setup-guide";
+import { demoState, fixtureAdminApi } from "./fixtures";
+import {
+	type GuideStep,
+	guideFinished,
+	guideSteps,
+	needsCheck,
+	nextStep,
+	savedStatus,
+	saveStatus,
+	setTicked,
+	setupFacts,
+	setupGuide,
+	tickedSteps,
+} from "./setup-guide";
 
 const loc = {
 	id: "b1",
@@ -91,5 +104,106 @@ describe("nextStep", () => {
 			"qr",
 		);
 		expect(nextStep([step("menu", true)])).toBeUndefined();
+	});
+});
+
+describe("setup progress for the sidebar", () => {
+	const allDone = {
+		details: true,
+		hours: true,
+		vat: true,
+		menu: true,
+		team: true,
+		till: true,
+		kitchen: true,
+	};
+	let n = 0;
+	let branch = "";
+	beforeEach(() => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("localStorage", {
+			getItem: (k: string) => store.get(k) ?? null,
+			setItem: (k: string, v: string) => void store.set(k, v),
+			removeItem: (k: string) => void store.delete(k),
+		});
+		// A fresh branch per test: saved progress is also held in memory.
+		branch = `branch-${++n}`;
+	});
+
+	it("the yes/no status gives the same steps as the full data", () => {
+		const input = {
+			location: {
+				...loc,
+				address: "Muscat",
+				phone: "+968",
+			} as AdminLocationSettings,
+			menu: empty,
+			staff: [] as AdminStaff[],
+			devices: [] as AdminDevice[],
+		};
+		const ticked = new Set<GuideStep["key"]>(["qr"]);
+		expect(guideSteps(loc.id, setupFacts(input), ticked)).toEqual(
+			setupGuide({ ...input, ticked }),
+		);
+	});
+
+	it("asks the server until every step has been seen done, then never again", () => {
+		expect(savedStatus(branch)).toBeUndefined();
+		expect(needsCheck(branch)).toBe(true);
+		saveStatus(branch, { ...allDone, till: false });
+		expect(needsCheck(branch)).toBe(true);
+		saveStatus(branch, allDone);
+		// The QR card is still unticked: one step open.
+		expect(needsCheck(branch)).toBe(true);
+		setTicked(branch, "qr", true);
+		expect(needsCheck(branch)).toBe(false);
+		expect(
+			guideFinished(guideSteps(branch, allDone, tickedSteps(branch))),
+		).toBe(true);
+	});
+
+	it("is kept per branch, and the setup page can reopen a finished one", () => {
+		saveStatus(branch, allDone);
+		setTicked(branch, "qr", true);
+		expect(needsCheck(branch)).toBe(false);
+		expect(needsCheck(`${branch}-other`)).toBe(true);
+		// e.g. the last product was archived: the setup page saves what it loaded.
+		saveStatus(branch, { ...allDone, menu: false });
+		expect(needsCheck(branch)).toBe(true);
+	});
+
+	it("survives a browser that can't save (private mode) for the visit", () => {
+		vi.stubGlobal("localStorage", {
+			getItem: () => {
+				throw new Error("blocked");
+			},
+			setItem: () => {
+				throw new Error("blocked");
+			},
+		});
+		saveStatus(branch, { ...allDone, hours: false });
+		expect(savedStatus(branch)?.hours).toBe(false);
+	});
+
+	it("ignores a saved value that isn't a status", () => {
+		localStorage.setItem(`bite.admin.guide-status.${branch}`, '{"menu":"yes"}');
+		expect(savedStatus(branch)).toBeUndefined();
+		expect(needsCheck(branch)).toBe(true);
+	});
+
+	it("demo data answers the same status the setup page works out", async () => {
+		const api = fixtureAdminApi(demoState(), null);
+		const [location] = await api.locations();
+		if (!location) throw new Error("demo has a branch");
+		const [menu, staff, devices, status] = await Promise.all([
+			api.menu(),
+			api.staff(),
+			api.devices(location.id),
+			api.setupStatus(location.id),
+		]);
+		expect(status).toEqual(setupFacts({ location, menu, staff, devices }));
+		await expect(api.setupStatus("nope")).rejects.toMatchObject({
+			status: 404,
+		});
 	});
 });

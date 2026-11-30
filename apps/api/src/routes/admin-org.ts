@@ -10,6 +10,7 @@ import {
 	type RegisterDeviceResponse,
 	RenameDevice,
 	ResetPin,
+	type SetupStatus,
 	UpdateLocation,
 	UpdateStaff,
 } from "@bite/contracts";
@@ -536,6 +537,53 @@ export const adminOrgRoutes = new Hono<AppEnv>()
 				.orderBy(asc(devices.name), asc(devices.id)),
 		);
 		return c.json({ items: rows.map(deviceDto) });
+	})
+	// Setup guide progress, as yes/no: one small read instead of the whole
+	// menu, staff list and device list. Anyone who manages the branch may ask.
+	.get("/locations/:id/setup", validate("param", idParam), async (c) => {
+		const { id } = c.req.valid("param");
+		requireLocation(c, id);
+		const body = await adminTx(c, async (tx): Promise<SetupStatus> => {
+			const [l] = await tx.select().from(locations).where(eq(locations.id, id));
+			if (!l) throw notFound("location");
+			const [r] = (await tx.execute(sql`
+				select
+					exists (select 1 from products where archived_at is null) as menu,
+					exists (
+						select 1 from members m
+						join member_locations ml on ml.member_id = m.id
+						where ml.location_id = ${id}
+							and m.is_active and m.pin_hash is not null
+							and m.org_role = 'staff'
+					) as team,
+					exists (
+						select 1 from devices
+						where location_id = ${id} and kind = 'pos'
+							and revoked_at is null and last_seen_at is not null
+					) as till,
+					exists (
+						select 1 from devices
+						where location_id = ${id} and kind = 'kds'
+							and revoked_at is null and last_seen_at is not null
+					) as kitchen`)) as unknown as {
+				menu: boolean;
+				team: boolean;
+				till: boolean;
+				kitchen: boolean;
+			}[];
+			return {
+				details: !!l.address && !!l.phone,
+				hours:
+					!!l.businessHours &&
+					Object.values(l.businessHours).some((d) => (d?.length ?? 0) > 0),
+				vat: l.taxBps === 0 || !!l.vatNumber,
+				menu: r?.menu ?? false,
+				team: r?.team ?? false,
+				till: r?.till ?? false,
+				kitchen: r?.kitchen ?? false,
+			};
+		});
+		return c.json(body);
 	})
 	.post("/devices", validate("json", RegisterDeviceRequest), async (c) => {
 		const b = c.req.valid("json");

@@ -52,4 +52,23 @@ describe("http admin api", () => {
 		).rejects.toEqual(new AdminApiError("not_found", 404));
 		expect(calls).toEqual(["PATCH /v1/admin/categories/a%2Fb"]);
 	});
+
+	it("setup progress is one small request", async () => {
+		const calls: string[] = [];
+		const status = {
+			details: true,
+			hours: false,
+			vat: true,
+			menu: true,
+			team: false,
+			till: false,
+			kitchen: false,
+		};
+		const api = httpAdminApi(
+			"https://api.test",
+			fake({ "GET /v1/admin/locations/b1/setup": status }, calls),
+		);
+		expect(await api.setupStatus("b1")).toEqual(status);
+		expect(calls).toEqual(["GET /v1/admin/locations/b1/setup"]);
+	});
 });

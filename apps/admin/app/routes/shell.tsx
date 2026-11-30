@@ -30,10 +30,10 @@ import {
 import { catalogPowers } from "../lib/permissions";
 import { loadPlaces } from "../lib/places";
 import { rememberLocation, selectedLocationId } from "../lib/selected-location";
-import { type GuideStep, setupGuide, tickedSteps } from "../lib/setup-guide";
 import { ShellPrefsContext } from "../lib/shell-prefs";
 import { initials } from "../lib/staff-list";
 import { applyTheme, nextTheme, savedTheme, type Theme } from "../lib/theme";
+import { useSetupGuide } from "../lib/use-setup-guide";
 import type { Route } from "./+types/shell";
 
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {
@@ -80,38 +80,9 @@ export default function Shell({ loaderData }: Route.ComponentProps) {
 	const shown =
 		groups.find((g) => g.id === (peek ?? here?.group ?? "home")) ?? groups[0];
 
-	const [setup, setSetup] = useState<GuideStep[] | null>(null);
-	const onSetupPage = location.pathname === "/setup";
-	// Setup counter: worked out after the page shows, again on leaving the
-	// guide (steps may have been ticked there) and when the branch changes.
-	useEffect(() => {
-		if (!locationId || onSetupPage) return;
-		let gone = false;
-		const api = adminApi();
-		Promise.all([
-			api.locations(),
-			api.menu(),
-			api.staff(),
-			api.devices(locationId),
-		])
-			.then(([locations, menu, staff, devices]) => {
-				const l = locations.find((x) => x.id === locationId);
-				if (gone || !l) return;
-				setSetup(
-					setupGuide({
-						location: l,
-						menu,
-						staff,
-						devices,
-						ticked: tickedSteps(l.id),
-					}),
-				);
-			})
-			.catch(() => undefined);
-		return () => {
-			gone = true;
-		};
-	}, [locationId, onSetupPage]);
+	// Setup progress for the card at the panel's foot: one small request,
+	// and none at all once the branch has finished the guide.
+	const setup = useSetupGuide(locationId, location.pathname);
 
 	const [theme, setTheme] = useState<Theme>(() => savedTheme());
 	const [drawer, setDrawer] = useState(false);
@@ -515,10 +486,12 @@ export default function Shell({ loaderData }: Route.ComponentProps) {
 									))}
 								</nav>
 							)}
-							{setup && (
+							{locationId && (setup.steps || setup.failed) && (
 								<SetupCard
 									key={location.pathname}
-									steps={setup}
+									steps={setup.steps}
+									failed={setup.failed}
+									onRetry={setup.retry}
 									title={
 										place
 											? t("setup_chip", { branch: place.name })

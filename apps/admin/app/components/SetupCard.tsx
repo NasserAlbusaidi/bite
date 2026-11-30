@@ -7,18 +7,42 @@ import { type GuideStep, nextStep } from "../lib/setup-guide";
 /**
  * The sidebar's setup card: branch, count and progress bar; the arrow opens
  * every step above it (done ones crossed out). Gone once every step is done.
+ * When progress couldn't be checked and none is saved, it says so and offers
+ * another try instead of quietly disappearing.
  */
 export function SetupCard({
 	steps,
+	failed = false,
+	onRetry,
 	title,
 	t,
 }: {
-	steps: readonly GuideStep[];
+	steps: readonly GuideStep[] | undefined;
+	failed?: boolean;
+	onRetry?: () => void;
 	title: string;
 	t: T;
 }) {
 	const [open, setOpen] = useState(false);
 	const listId = useId();
+	if (!steps) {
+		if (!failed) return null;
+		return (
+			<section className="setup-card setup-card--failed" aria-label={title}>
+				<div className="setup-card__top">
+					<Link to="/setup" className="setup-card__title">
+						{title}
+					</Link>
+				</div>
+				<p className="setup-card__note" role="status">
+					{t("setup_check_failed")}
+				</p>
+				<button type="button" className="setup-card__retry" onClick={onRetry}>
+					{t("setup_check_retry")}
+				</button>
+			</section>
+		);
+	}
 	const next = nextStep(steps);
 	if (!next) return null;
 	const done = steps.filter((s) => s.done).length;

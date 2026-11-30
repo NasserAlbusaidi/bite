@@ -413,6 +413,24 @@ kbd {
 	padding-block-start: 0;
 	padding-block-end: var(--space-2);
 }
+.setup-card__note {
+	margin: 0;
+	line-height: 1.35;
+}
+.setup-card__retry {
+	align-self: flex-start;
+	min-block-size: 32px;
+	padding: 0 var(--space-3);
+	border: 1px solid rgb(255 255 255 / 0.35);
+	border-radius: var(--radius-sm);
+	background: none;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+.setup-card__retry:hover {
+	background: rgb(255 255 255 / 0.08);
+}
 .sidebar__foot {
 	display: flex;
 	align-items: center;

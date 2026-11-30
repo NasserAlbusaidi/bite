@@ -59,6 +59,7 @@ import {
 	ordersCsv,
 } from "./demo-orders";
 import { starterFloor } from "./floor";
+import { setupFacts } from "./setup-guide";
 import { uuidv7 } from "./uuid";
 
 const id = (n: number) =>
@@ -826,6 +827,16 @@ export function fixtureAdminApi(
 						? { ...d, lastSeenAt: new Date(now - 40_000).toISOString() }
 						: { ...d, pairingExpiresAt: d.pairingExpiresAt ?? null },
 			);
+		},
+		async setupStatus(lid) {
+			const location = state.locations.find((x) => x.id === lid);
+			if (!location) throw new AdminApiError("not_found", 404);
+			return setupFacts({
+				location,
+				menu: state.menu,
+				staff: state.staff,
+				devices: await this.devices(lid),
+			});
 		},
 		async registerDevice(input) {
 			const v = valid(RegisterDeviceRequest, input);

@@ -23,6 +23,7 @@ import {
 	Page,
 	RegisterDeviceResponse,
 	SalesReport,
+	SetupStatus,
 	TrendsReport,
 	UploadedImage,
 } from "./contracts";
@@ -196,6 +197,8 @@ export function httpAdminApi(
 			call(Floor, `/locations/${enc(locationId)}/floor`, send("PUT", f)),
 		devices: (locationId) =>
 			all(AdminDevice, `/locations/${enc(locationId)}/devices`),
+		setupStatus: (locationId) =>
+			call(SetupStatus, `/locations/${enc(locationId)}/setup`),
 		registerDevice: (d) =>
 			call(RegisterDeviceResponse, "/devices", send("POST", d)),
 		connectCode: (id) =>
