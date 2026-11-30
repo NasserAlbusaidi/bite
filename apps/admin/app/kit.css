@@ -1293,6 +1293,54 @@ label.switch-mini {
 	font-weight: 700;
 	color: var(--text-strong);
 }
+/* Change PIN on a person's page: status row, pick dialog, same hand-over. */
+.pin-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-3);
+}
+.pin-row__icon {
+	display: grid;
+	place-items: center;
+	inline-size: 44px;
+	block-size: 44px;
+	border-radius: 50%;
+	background: var(--success-bg);
+	color: var(--success);
+}
+.pin-row__text {
+	display: grid;
+	gap: var(--space-1);
+	flex: 1 1 220px;
+	min-inline-size: 0;
+}
+.pin-row__text h2 {
+	margin: 0;
+}
+.pin-row__state {
+	font-size: var(--fs-sm);
+	font-weight: 600;
+	padding: 4px 12px;
+	border-radius: var(--radius-pill);
+	background: var(--success-bg);
+	color: var(--success);
+}
+.pin-row__state--none {
+	background: var(--warning-bg);
+	color: var(--warning);
+}
+.pin-pick {
+	display: grid;
+	gap: var(--space-2);
+}
+.pin-handover {
+	padding-block: var(--space-2);
+}
+.pin-handover h3 {
+	margin: 0;
+	font-size: var(--fs-xl);
+}
 .ap-ready__link {
 	max-inline-size: 100%;
 	font-family: var(--font-mono);

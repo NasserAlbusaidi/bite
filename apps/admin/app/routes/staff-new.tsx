@@ -1,6 +1,7 @@
 import { Icon } from "@bite/ui";
 import { useState } from "react";
 import { Form, Link, useNavigation } from "react-router";
+import { PinHandover } from "../components/PinHandover";
 import { adminApi } from "../lib/api";
 import { AdminApiError } from "../lib/api-types";
 import type { MessageKey } from "../lib/i18n";
@@ -357,18 +358,7 @@ function Ready({
 				<p className="muted">{t("ap_ready_where", { places: names })}</p>
 			)}
 
-			{ready.pin && (
-				<div className="ap-ready__block">
-					<p>{t("ap_ready_pin")}</p>
-					<p className="ap-ready__pin" dir="ltr">
-						{ready.pin.split("").map((d, i) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: digits repeat; position is the identity
-							<span key={i}>{d}</span>
-						))}
-					</p>
-					<p className="muted small">{t("ap_ready_pin_note")}</p>
-				</div>
-			)}
+			{ready.pin && <PinHandover pin={ready.pin} t={t} />}
 
 			{invite && (
 				<div className="ap-ready__block">
