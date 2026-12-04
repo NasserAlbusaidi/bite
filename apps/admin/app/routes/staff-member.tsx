@@ -1,5 +1,5 @@
 import { Dialog, Icon } from "@bite/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	data,
 	Form,
@@ -10,6 +10,7 @@ import {
 	useSearchParams,
 	useSubmit,
 } from "react-router";
+import { PinHandover } from "../components/PinHandover";
 import { Roles, SignIn } from "../components/StaffBadges";
 import { adminApi } from "../lib/api";
 import { AdminApiError } from "../lib/api-types";
@@ -319,7 +320,9 @@ export default function StaffMember({
 								? t("saving")
 								: kind === "invite"
 									? t("send_invite")
-									: t("save")}
+									: member
+										? t("save_details")
+										: t("save")}
 						</button>
 						{member && member.orgRole !== "owner" && member.isActive && (
 							<Deactivate member={member} busy={busy} />
@@ -328,7 +331,7 @@ export default function StaffMember({
 				</Form>
 			)}
 			{editable && member?.isActive && member.email && <Reissue />}
-			{editable && member?.isActive && <ResetPin errors={errors} />}
+			{editable && member?.isActive && <TabletPin member={member} />}
 		</>
 	);
 }
@@ -546,38 +549,171 @@ function Reissue() {
 	);
 }
 
-function ResetPin({ errors }: { errors: Errors }) {
+/**
+ * Pick a PIN in its own dialog, with its own Cancel and Save, so the page's
+ * Save button never looks like it saves the PIN. Starts with a generated PIN,
+ * in the same box "Add a person" uses.
+ */
+function PinDialog({
+	open,
+	name,
+	busy,
+	error,
+	onClose,
+	onSave,
+}: {
+	open: boolean;
+	name: string;
+	busy: boolean;
+	error: MessageKey | undefined;
+	onClose: () => void;
+	onSave: (pin: string) => void;
+}) {
+	const { t } = useShell();
+	const [pin, setPin] = useState("");
+	// A fresh PIN each time it opens; nothing kept once it closes.
+	useEffect(() => setPin(open ? randomPin() : ""), [open]);
+	const weak = pin.length >= 4 && weakPin(pin);
+	const valid = PIN.test(pin) && !weak;
+	return (
+		<Dialog
+			open={open}
+			onClose={onClose}
+			title={t("pin_dialog_title", { name })}
+			footer={
+				<div className="actions-row">
+					<button type="button" className="btn" onClick={onClose}>
+						{t("cancel")}
+					</button>
+					<button
+						type="button"
+						className="btn btn--primary"
+						disabled={!valid || busy}
+						onClick={() => onSave(pin)}
+					>
+						{busy ? t("saving") : t("save_pin")}
+					</button>
+				</div>
+			}
+		>
+			<form
+				className="pin-pick"
+				onSubmit={(e) => {
+					e.preventDefault();
+					if (valid && !busy) onSave(pin);
+				}}
+			>
+				<div className="ap-pin">
+					<input
+						aria-label={t("pin")}
+						className="input ap-pin__input"
+						inputMode="numeric"
+						autoComplete="off"
+						dir="ltr"
+						maxLength={8}
+						value={pin}
+						onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+					/>
+					<button
+						type="button"
+						className="btn"
+						onClick={() => setPin(randomPin())}
+					>
+						<Icon name="refresh" />
+						{t("ap_pin_new")}
+					</button>
+				</div>
+				<span className="muted small">{t("ap_pin_hint")}</span>
+				{weak ? (
+					<span className="warn-text small">{t("pin_weak")}</span>
+				) : (
+					error && (
+						<span className="error small" role="alert">
+							{t(error)}
+						</span>
+					)
+				)}
+			</form>
+		</Dialog>
+	);
+}
+
+/**
+ * Whether they have a PIN, and a button to change it. The new PIN is picked
+ * in PinDialog and then shown once on the same hand-over as "Add a person".
+ */
+function TabletPin({ member }: { member: AdminStaff }) {
 	const { t } = useShell();
 	const fetcher = useFetcher<typeof clientAction>();
-	const done =
-		fetcher.state === "idle" &&
-		fetcher.data &&
-		typeof fetcher.data === "object" &&
-		"pinReset" in fetcher.data;
-	const pinErr =
-		fetcher.data && typeof fetcher.data === "object" && "errors" in fetcher.data
-			? fetcher.data.errors?.pin
-			: errors.pin;
+	const [step, setStep] = useState<"idle" | "pick" | "done">("idle");
+	const [pin, setPin] = useState("");
+	const [error, setError] = useState<MessageKey>();
+	// Set while a save is on its way, so an old answer is never read twice.
+	const waiting = useRef(false);
+	const d = fetcher.state === "idle" ? fetcher.data : undefined;
+	useEffect(() => {
+		if (!waiting.current || !d || typeof d !== "object") return;
+		waiting.current = false;
+		if ("pinReset" in d) setStep("done");
+		else if ("errors" in d) setError(d.errors?.pin?.key ?? "save_failed");
+	}, [d]);
+	// The PIN is only held while the hand-over is open.
+	const close = () => {
+		setStep("idle");
+		setPin("");
+	};
 	return (
-		<fetcher.Form method="post" className="card form inline-form">
-			<input type="hidden" name="intent" value="resetPin" />
-			<div className="inline-form__head">
+		<section className="card pin-row">
+			<span className="pin-row__icon" aria-hidden="true">
+				<Icon name="key" />
+			</span>
+			<div className="pin-row__text">
 				<h2>{t("tablet_pin_title")}</h2>
 				<span className="muted small">{t("tablet_pin_hint")}</span>
 			</div>
-			<div className="field">
-				<span>{t("new_pin")}</span>
-				<PinInput key={done ? "done" : "edit"} label={t("new_pin")} />
-			</div>
-			<button type="submit" className="btn" disabled={fetcher.state !== "idle"}>
-				{t("reset_pin")}
+			<span
+				className={`pin-row__state${member.hasPin ? "" : " pin-row__state--none"}`}
+			>
+				{member.hasPin ? t("pin_is_set") : t("no_pin_yet")}
+			</span>
+			<button
+				type="button"
+				className="btn"
+				onClick={() => {
+					setError(undefined);
+					setStep("pick");
+				}}
+			>
+				{member.hasPin ? t("change_pin") : t("create_pin")}
 			</button>
-			{done && <span className="muted small">{t("pin_updated")}</span>}
-			{pinErr && (
-				<span className="error small" role="alert">
-					{t(pinErr.key)}
-				</span>
-			)}
-		</fetcher.Form>
+			<PinDialog
+				open={step === "pick"}
+				name={member.displayName}
+				busy={fetcher.state !== "idle"}
+				error={error}
+				onClose={() => setStep("idle")}
+				onSave={(p) => {
+					setPin(p);
+					setError(undefined);
+					waiting.current = true;
+					fetcher.submit({ intent: "resetPin", pin: p }, { method: "post" });
+				}}
+			/>
+			<Dialog open={step === "done"} onClose={close} title={t("pin_saved")}>
+				{step === "done" && (
+					<div className="ap-ready pin-handover" role="status">
+						<span className="dv-connected__check" aria-hidden="true">
+							<Icon name="check" size={40} />
+						</span>
+						<h3>{t("ap_ready_title", { name: member.displayName })}</h3>
+						<PinHandover pin={pin} t={t} />
+						<button type="button" className="btn btn--primary" onClick={close}>
+							<Icon name="check" />
+							{t("pin_told_them")}
+						</button>
+					</div>
+				)}
+			</Dialog>
+		</section>
 	);
 }
