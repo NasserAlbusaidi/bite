@@ -8,3 +8,10 @@ auditConfig:
     # tooling, never shipped), and no patched version exists yet. Approved by
     # Nasser 2026-11-17. Remove once picomatch publishes a fix.
     - GHSA-fc5q-39xc-vjpf
+
+# Patched copies of @capacitor/cli's build-time deps (never shipped to
+# tablets). cross-spawn <7.1.0 and tar <8 have high/critical advisories that
+# turned the audit job red on main. tar 8 keeps the CJS `extract` the CLI uses.
+overrides:
+  cross-spawn: "^7.1.0"
+  tar: "^8.0.2"
