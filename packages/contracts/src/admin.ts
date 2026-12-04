@@ -350,6 +350,27 @@ export const AdminDevice = z.object({
 	pairingExpiresAt: Instant.nullable().default(null),
 });
 
+/**
+ * GET /locations/:id/setup. The setup guide's steps as yes/no, so the back
+ * office can show progress without loading the menu, staff and devices.
+ */
+export const SetupStatus = z.object({
+	/** Address and phone are filled in. */
+	details: z.boolean(),
+	/** Open on at least one day. */
+	hours: z.boolean(),
+	/** No VAT charged, or a VAT number is set. */
+	vat: z.boolean(),
+	/** At least one product that isn't archived. */
+	menu: z.boolean(),
+	/** Someone active with a PIN works on this branch's floor. */
+	team: z.boolean(),
+	/** A till tablet has connected. */
+	till: z.boolean(),
+	/** A kitchen screen has connected. */
+	kitchen: z.boolean(),
+});
+
 // ---------------------------------------------------------------- reports
 
 /** GET /reports/sales?locationId&from&to (business dates, inclusive) */
@@ -579,6 +600,7 @@ export type ResetPin = z.infer<typeof ResetPin>;
 export type AdminLocationSettings = z.infer<typeof AdminLocationSettings>;
 export type UpdateLocation = z.infer<typeof UpdateLocation>;
 export type AdminDevice = z.infer<typeof AdminDevice>;
+export type SetupStatus = z.infer<typeof SetupStatus>;
 export type SalesReportQuery = z.infer<typeof SalesReportQuery>;
 export type SalesReport = z.infer<typeof SalesReport>;
 export type AdminOrdersQuery = z.infer<typeof AdminOrdersQuery>;

@@ -114,6 +114,11 @@ export const adminCases: Record<string, Case> = {
 		expect(res.status).toBe(404);
 		expect(await res.text()).not.toContain(area);
 	},
+	"GET /v1/admin/locations/:id/setup": async (h) => {
+		const res = await send(h, "GET", `/locations/${h.A.loc}/setup`);
+		expect(res.status).toBe(404);
+		expect(await res.text()).not.toContain(h.A.loc);
+	},
 	"PUT /v1/admin/locations/:id/floor": async (h) => {
 		const area = await aFloor(h);
 		const before = await aDigest(h);

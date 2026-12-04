@@ -35,6 +35,7 @@ import type {
 	SalesReport,
 	SalesReportQuery,
 	SetLocationProduct,
+	SetupStatus,
 	TrendsReport,
 	UpdateCategory,
 	UpdateLocation,
@@ -106,6 +107,8 @@ export interface AdminApi {
 	reactivateStaff(id: string): Promise<void>;
 	updateLocation(id: string, l: UpdateLocation): Promise<AdminLocationSettings>;
 	devices(locationId: string): Promise<AdminDevice[]>;
+	/** Setup guide progress for a branch as yes/no: one small read. */
+	setupStatus(locationId: string): Promise<SetupStatus>;
 	/** The branch's floor plan. */
 	floor(locationId: string): Promise<Floor>;
 	/** Saves the whole plan; what's missing is deleted. Answers with the saved plan. */

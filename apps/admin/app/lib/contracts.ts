@@ -44,6 +44,7 @@ export {
 	SalesReport,
 	SalesReportQuery,
 	SetLocationProduct,
+	SetupStatus,
 	TrendsReport,
 	UpdateCategory,
 	UpdateLocation,

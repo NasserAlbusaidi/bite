@@ -380,6 +380,125 @@ describe.runIf(ownerUrl)("admin staff, locations, devices", () => {
 		});
 	});
 
+	describe("setup guide status", () => {
+		type Status = Record<
+			"details" | "hours" | "vat" | "menu" | "team" | "till" | "kitchen",
+			boolean
+		>;
+		const status = (who: "owner" | "manager", loc: string) =>
+			ok<Status>(call(who, "GET", `/locations/${loc}/setup`));
+
+		it("answers each step as yes/no for the branch asked about", async () => {
+			const s = await status("owner", h.A.otherLoc);
+			expect(s).toEqual({
+				details: false,
+				hours: false,
+				// The seeded branch charges no VAT, so there is nothing to fill in.
+				vat: true,
+				menu: true,
+				team: true,
+				till: false,
+				kitchen: false,
+			});
+		});
+
+		it("a tablet counts once it has connected, and stops when revoked", async () => {
+			const till = uuidv7();
+			const kds = uuidv7();
+			await h.owner`
+				insert into devices (id, org_id, location_id, name, kind, ticket_prefix, token_hash)
+				values (${till}, ${h.A.org}, ${h.A.otherLoc}, 'Setup till', 'pos', 'S', ${`setup-${till}`}),
+					(${kds}, ${h.A.org}, ${h.A.otherLoc}, 'Setup kitchen', 'kds', 'T', ${`setup-${kds}`})`;
+			// Added, but nobody typed the code in yet.
+			expect(await status("owner", h.A.otherLoc)).toMatchObject({
+				till: false,
+				kitchen: false,
+			});
+			await h.owner`update devices set last_seen_at = now() where id in (${till}, ${kds})`;
+			expect(await status("owner", h.A.otherLoc)).toMatchObject({
+				till: true,
+				kitchen: true,
+			});
+			await h.owner`update devices set revoked_at = now() where id = ${till}`;
+			expect(await status("owner", h.A.otherLoc)).toMatchObject({
+				till: false,
+				kitchen: true,
+			});
+			await h.owner`delete from devices where id in (${till}, ${kds})`;
+		});
+
+		it("branch details, hours and VAT follow the branch's settings", async () => {
+			await h.owner`
+				update locations set address = 'Muscat', phone = '+96890000000',
+					business_hours = ${JSON.stringify({ mon: [{ open: "08:00", close: "22:00" }] })}::jsonb,
+					tax_bps = 500, vat_number = null
+				where id = ${h.A.otherLoc}`;
+			expect(await status("owner", h.A.otherLoc)).toMatchObject({
+				details: true,
+				hours: true,
+				vat: false,
+			});
+			await h.owner`
+				update locations set address = null, phone = null,
+					business_hours = ${JSON.stringify({ mon: [] })}::jsonb,
+					vat_number = 'OM1100000000'
+				where id = ${h.A.otherLoc}`;
+			expect(await status("owner", h.A.otherLoc)).toMatchObject({
+				details: false,
+				hours: false,
+				vat: true,
+			});
+			await h.owner`
+				update locations set business_hours = null, tax_bps = 0, vat_number = null
+				where id = ${h.A.otherLoc}`;
+		});
+
+		it("team means active floor staff with a PIN on this branch", async () => {
+			const loc = uuidv7();
+			const member = uuidv7();
+			await h.owner`
+				insert into locations (id, org_id, name, slug)
+				values (${loc}, ${h.A.org}, 'Setup branch', ${`setup-${loc}`})`;
+			// Staff elsewhere in the business don't count for this branch.
+			expect((await status("owner", loc)).team).toBe(false);
+			await h.owner`
+				insert into members (id, org_id, display_name)
+				values (${member}, ${h.A.org}, 'Setup cashier')`;
+			await h.owner`
+				insert into member_locations (org_id, member_id, location_id, role)
+				values (${h.A.org}, ${member}, ${loc}, 'cashier')`;
+			// On the branch, but no PIN yet.
+			expect((await status("owner", loc)).team).toBe(false);
+			await h.owner`
+				update members set pin_hash = (select pin_hash from members where id = ${h.A.cashier})
+				where id = ${member}`;
+			expect((await status("owner", loc)).team).toBe(true);
+			await h.owner`update members set is_active = false where id = ${member}`;
+			expect((await status("owner", loc)).team).toBe(false);
+			await h.owner`delete from member_locations where member_id = ${member}`;
+			await h.owner`delete from members where id = ${member}`;
+			await h.owner`delete from locations where id = ${loc}`;
+		});
+
+		it("the menu step looks at this business only", async () => {
+			await h.owner`update products set archived_at = now() where org_id = ${h.A.org}`;
+			// B still has products; A has none left.
+			expect((await status("owner", h.A.loc)).menu).toBe(false);
+			await h.owner`update products set archived_at = null where org_id = ${h.A.org}`;
+			expect((await status("owner", h.A.loc)).menu).toBe(true);
+		});
+
+		it("a manager can ask about their own branch only", async () => {
+			expect((await status("manager", h.A.loc)).team).toBe(true);
+			const res = await call(
+				"manager",
+				"GET",
+				`/locations/${h.A.otherLoc}/setup`,
+			);
+			expect(res.status).toBe(404);
+		});
+	});
+
 	describe("devices", () => {
 		it("register shows the token once; it works; revoke kills it", async () => {
 			const reg = await ok<{ deviceId: string; token: string }>(
