@@ -7,6 +7,15 @@ import {
 import type { MessageKey } from "./i18n";
 import { fromDecimal, toDecimal } from "./money";
 
+/**
+ * A photo address we can save: https links (uploads included), plain http only
+ * for a local dev API, and demo-mode photos kept in the browser.
+ */
+export const isPhotoUrl = (url: string): boolean =>
+	/^https:\/\/\S+$/i.test(url) ||
+	/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/\S*$/.test(url) ||
+	/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(url);
+
 export type FieldError = {
 	key: MessageKey;
 	params?: Record<string, string | number>;
@@ -44,14 +53,7 @@ export function parseProductForm(f: FormData, decimals: number): ParseResult {
 	if (!categoryId) errors.categoryId = { key: "required_field" };
 
 	const imageUrl = text(f, "imageUrl");
-	// https links (uploads included), plain http only for a local dev API,
-	// and demo-mode photos kept in the browser.
-	if (
-		imageUrl &&
-		!/^https:\/\/\S+$/i.test(imageUrl) &&
-		!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/\S*$/.test(imageUrl) &&
-		!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(imageUrl)
-	)
+	if (imageUrl && !isPhotoUrl(imageUrl))
 		errors.imageUrl = { key: "required_field" };
 
 	const sortOrder = Number(text(f, "sortOrder") || "0");

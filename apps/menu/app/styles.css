@@ -142,6 +142,50 @@
 	background: #ff9a88;
 }
 
+/*
+ * Cover photo: behind the logo, name and status, fading into the band. The
+ * scrim keeps white text readable over any photo, a white one included.
+ */
+.hero--cover {
+	--cover-h: 232px;
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+}
+.hero__cover {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	z-index: -2;
+	inline-size: 100%;
+	max-inline-size: none;
+	block-size: var(--cover-h);
+	object-fit: cover;
+}
+.hero--cover::before {
+	content: "";
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	z-index: -1;
+	block-size: calc(var(--cover-h) + 1px);
+	background: linear-gradient(
+		color-mix(in srgb, var(--surface-inverse) 24%, transparent),
+		color-mix(in srgb, var(--surface-inverse) 20%, transparent) 34%,
+		color-mix(in srgb, var(--surface-inverse) 74%, transparent) 58%,
+		var(--surface-inverse)
+	);
+}
+.hero--cover .hero__row {
+	min-block-size: 44px;
+}
+.hero--cover .hero__row .chip--link {
+	margin-inline-start: auto;
+}
+.hero--cover .hero__title {
+	margin-block-start: 72px;
+}
+
 /* ── Category chips, sticky under the hero ── */
 .catnav {
 	position: sticky;
@@ -334,6 +378,16 @@ input[type="search"].input {
 	min-inline-size: 0;
 	padding-block-end: var(--space-8);
 }
+/* The whole card opens the item, photo included. */
+.item__main::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+}
+.item__main:disabled {
+	cursor: default;
+}
 .item__main:focus-visible {
 	outline: 3px solid var(--focus);
 	outline-offset: 4px;
@@ -369,7 +423,9 @@ input[type="search"].input {
 	object-fit: cover;
 	background: var(--surface-sunken);
 }
+
 .add-btn {
+	z-index: 1;
 	position: absolute;
 	inset-block-end: var(--space-3);
 	inset-inline-end: var(--space-3);
@@ -612,7 +668,8 @@ input[type="search"].input {
 	inline-size: calc(100% + var(--space-5) * 2);
 	max-inline-size: none;
 	margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) 0;
-	aspect-ratio: 16 / 9;
+	aspect-ratio: 4 / 3;
+	max-block-size: 42dvh;
 	block-size: auto;
 	object-fit: cover;
 	border-start-start-radius: var(--radius-xl);
@@ -1347,4 +1404,115 @@ input[type="search"].input {
 .leftpay__due {
 	font-weight: 700;
 	color: var(--text-strong);
+}
+
+/* Photo cards: two across on a phone, more when there is room. */
+.items--cards {
+	grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr));
+}
+.items--cards .item {
+	flex-direction: column;
+	gap: 0;
+	padding: 0;
+	overflow: hidden;
+}
+.items--cards .item__img {
+	order: -1;
+	inline-size: 100%;
+	block-size: auto;
+	aspect-ratio: 4 / 3;
+	border-radius: 0;
+}
+.item__img--none {
+	display: grid;
+	place-items: center;
+	color: var(--text-muted);
+}
+.item__img--none .bite-logo {
+	opacity: 0.35;
+}
+.items--cards .item__main {
+	padding: var(--space-3) var(--space-3) 60px;
+}
+.items--cards .item__price {
+	inset-inline-end: 60px;
+	min-block-size: 40px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	line-height: 1.25;
+}
+.items--cards .item__price s {
+	margin-inline-start: 0;
+}
+.items--cards .chip--sale {
+	position: absolute;
+	inset-block-start: var(--space-2);
+	inset-inline-start: var(--space-2);
+	margin: 0;
+}
+
+/* The smallest phones: the price gets its own line above the + button. */
+@media (max-width: 359px) {
+	.items--cards .item__main {
+		padding-block-end: 100px;
+	}
+	.items--cards .item__price {
+		inset-inline-end: var(--space-3);
+		inset-block-end: 56px;
+	}
+}
+
+/* Short pick-one options as buttons. The radio stays for keyboards and readers. */
+.modgroup--pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	padding-block-end: var(--space-4);
+}
+.modgroup--pills legend {
+	padding-block-end: 0;
+}
+.modgroup--pills .modopt {
+	position: relative;
+	flex: 1 0 auto;
+	min-inline-size: 88px;
+	max-inline-size: 100%;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0 var(--space-2);
+	padding: var(--space-2) var(--space-3);
+	border: 1.5px solid var(--line-strong);
+	border-radius: var(--radius-md);
+	background: var(--surface);
+	color: var(--text-strong);
+	font-weight: 600;
+	text-align: center;
+	transition:
+		background var(--dur-fast) var(--ease-out),
+		color var(--dur-fast) var(--ease-out);
+}
+.modgroup--pills .modopt > span:nth-of-type(1) {
+	flex: none;
+}
+.modgroup--pills .modopt input {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
+}
+.modgroup--pills .modopt:has(input:checked) {
+	background: var(--secondary);
+	border-color: var(--secondary);
+	color: var(--on-secondary);
+}
+.modgroup--pills .modopt:has(input:checked) .muted {
+	color: inherit;
+}
+.modgroup--pills .modopt:has(input:focus-visible) {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
 }

@@ -21,6 +21,8 @@ export const GuestLocation = z.object({
 	theme: z.object({
 		accent: z.string().optional(),
 		logoUrl: z.string().optional(),
+		/** Photo behind the shop's name at the top of the menu. */
+		coverUrl: z.string().optional(),
 	}),
 });
 

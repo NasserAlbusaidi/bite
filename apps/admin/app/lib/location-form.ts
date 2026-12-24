@@ -1,6 +1,6 @@
 import type { AdminLocationSettings, UpdateLocation } from "./contracts";
 import { fromDecimal, toDecimal } from "./money";
-import type { FieldError } from "./product-form";
+import { type FieldError, isPhotoUrl } from "./product-form";
 
 /** Oman's week starts on Sunday. */
 export const WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
@@ -56,6 +56,9 @@ export function parseLocationForm(
 	const logoUrl = text(f, "logoUrl");
 	if (logoUrl && !/^https:\/\/\S+$/i.test(logoUrl))
 		errors.logoUrl = { key: "required_field" };
+	const coverUrl = text(f, "coverUrl");
+	if (coverUrl && !isPhotoUrl(coverUrl))
+		errors.coverUrl = { key: "required_field" };
 
 	// The contract wants all seven days. Blank times = closed that day.
 	const hours = {} as Hours;
@@ -86,6 +89,8 @@ export function parseLocationForm(
 	else delete theme.accent;
 	if (logoUrl) theme.logoUrl = logoUrl;
 	else delete theme.logoUrl;
+	if (coverUrl) theme.coverUrl = coverUrl;
+	else delete theme.coverUrl;
 
 	const owned: UpdateLocation = managerOnly
 		? {}
@@ -123,6 +128,7 @@ export function locationFormDefaults(l: AdminLocationSettings) {
 		receiptHeader: l.receiptHeader ?? "",
 		accent: typeof l.theme.accent === "string" ? l.theme.accent : "",
 		logoUrl: typeof l.theme.logoUrl === "string" ? l.theme.logoUrl : "",
+		coverUrl: typeof l.theme.coverUrl === "string" ? l.theme.coverUrl : "",
 		hours: Object.fromEntries(
 			WEEK.map((d) => {
 				const ranges = l.businessHours?.[d];

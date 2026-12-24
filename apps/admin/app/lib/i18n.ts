@@ -679,6 +679,9 @@ const en = {
 	guest_menu_look: "Guest menu and receipts",
 	accent_color: "Accent colour",
 	logo_url: "Logo URL (https)",
+	cover_photo: "Cover photo",
+	cover_photo_hint:
+		"Shown behind your name at the top of the guest menu. A wide photo of your place or food works best.",
 	receipt_header: "Receipt header",
 	orders_open: "Guest QR ordering is open",
 	orders_paused_until: "Guest QR ordering paused until {time}",
@@ -1712,6 +1715,9 @@ const ar: Record<MessageKey, string> = {
 	guest_menu_look: "قائمة الضيوف والإيصالات",
 	accent_color: "اللون الرئيسي",
 	logo_url: "رابط الشعار (https)",
+	cover_photo: "صورة الغلاف",
+	cover_photo_hint:
+		"تظهر خلف اسمك أعلى منيو الضيوف. الأفضل صورة عرضية لمكانك أو لأطباقك.",
 	receipt_header: "رأس الإيصال",
 	orders_open: "طلبات الضيوف عبر QR مفتوحة",
 	orders_paused_until: "طلبات الضيوف عبر QR متوقفة حتى {time}",

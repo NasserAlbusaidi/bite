@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { DietaryTag, MenuProduct, MenuSnapshot } from "../lib/contracts";
 import { DIET_ORDER } from "../lib/diet";
 import { type Lang, loc, type T } from "../lib/i18n";
+import { photoCards } from "../lib/layout";
 import type { Currency } from "../lib/money";
 import { cardPrice, type MenuPricing } from "../lib/pricing";
 import { matcher } from "../lib/search";
@@ -53,6 +54,7 @@ export function MenuList({
 		.sort((a, b) => a.sortOrder - b.sortOrder)
 		.map((c) => ({
 			category: c,
+			cards: photoCards(menu.products.filter((p) => p.categoryId === c.id)),
 			products: menu.products
 				.filter((p) => p.categoryId === c.id)
 				.filter((p) => (!match || match(p)) && fits(p))
@@ -244,10 +246,10 @@ export function MenuList({
 					</div>
 				)}
 
-				{sections.map(({ category, products }) => (
+				{sections.map(({ category, products, cards }) => (
 					<section key={category.id} id={`c-${category.id}`} className="cat">
 						<h2>{loc(category.name, lang)}</h2>
-						<ul className="items">
+						<ul className={`items${cards ? " items--cards" : ""}`}>
 							{products.map((p) => {
 								const price = cardPrice(pricing, p, at);
 								const onSale =
@@ -317,16 +319,22 @@ export function MenuList({
 												)}
 											</span>
 										</button>
-										{p.imageUrl && (
+										{p.imageUrl ? (
 											<img
 												className="item__img"
 												src={p.imageUrl}
 												alt=""
-												width={88}
-												height={88}
+												width={cards ? 240 : 88}
+												height={cards ? 180 : 88}
 												loading="lazy"
 												decoding="async"
 											/>
+										) : (
+											cards && (
+												<span className="item__img item__img--none">
+													<Logo height={22} />
+												</span>
+											)
 										)}
 										{p.isAvailable && canOrder && (
 											<button

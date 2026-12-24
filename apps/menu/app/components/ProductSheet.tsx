@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { type MenuIndex, validateSelection } from "../lib/cart";
 import type { MenuProduct } from "../lib/contracts";
 import { type Lang, loc, type T } from "../lib/i18n";
+import { asPills } from "../lib/layout";
 import type { Currency } from "../lib/money";
 import { type MenuPricing, priceSelection } from "../lib/pricing";
 import { Price } from "./Price";
@@ -128,7 +129,7 @@ export function ProductSheet({
 						src={product.imageUrl}
 						alt=""
 						width={640}
-						height={360}
+						height={480}
 						decoding="async"
 					/>
 				)}
@@ -162,11 +163,12 @@ export function ProductSheet({
 						selected.includes(o.id),
 					).length;
 					const met = g.minSelect > 0 && chosen >= g.minSelect;
+					const pills = asPills(g);
 					return (
 						<fieldset
 							key={g.id}
 							data-group={g.id}
-							className={`modgroup${badGroup === g.id ? " is-bad" : ""}`}
+							className={`modgroup${pills ? " modgroup--pills" : ""}${badGroup === g.id ? " is-bad" : ""}`}
 						>
 							<legend>
 								{loc(g.name, lang)}{" "}
@@ -191,6 +193,16 @@ export function ProductSheet({
 											checked={selected.includes(o.id)}
 											disabled={!o.isAvailable}
 											onChange={() => toggle(g.id, o.id, single)}
+											onClick={() => {
+												// A radio can't be unticked by itself: tapping the
+												// chosen option of an optional group clears it.
+												if (
+													single &&
+													g.minSelect === 0 &&
+													selected.includes(o.id)
+												)
+													toggle(g.id, o.id, single);
+											}}
 										/>
 										<span>{loc(o.name, lang)}</span>
 										{!o.isAvailable ? (
