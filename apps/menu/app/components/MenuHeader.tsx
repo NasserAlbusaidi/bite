@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { tenantAccent } from "@bite/ui";
+import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router";
 import type { GuestLocation } from "../lib/contracts";
 import type { Lang, T } from "../lib/i18n";
@@ -8,7 +9,8 @@ const otherLang = (l: Lang): Lang => (l === "en" ? "ar" : "en");
 /**
  * Bite's shell around the shop: a forest band with the shop's logo and name,
  * open/closed state and the language switch. The shop's brand colour drives
- * the buttons (see root.tsx); the band stays Bite.
+ * the buttons (see root.tsx); the band stays Bite. With a cover photo, the
+ * photo sits behind the name and fades into the band.
  */
 export function MenuHeader({
 	location,
@@ -29,8 +31,31 @@ export function MenuHeader({
 	table?: string | null;
 	children?: ReactNode;
 }) {
+	const { accent, coverUrl: cover } = location.theme;
+	// Over a photo the band is always the dark forest one with white text: the
+	// dark theme's light band would wash the photo out. Setting a theme here
+	// resets the shop's colour, so put it back.
+	const overPhoto = cover
+		? {
+				"data-theme": "light",
+				...(accent
+					? { style: tenantAccent(accent).vars as CSSProperties }
+					: {}),
+			}
+		: {};
 	return (
-		<header className="hero">
+		<header className={`hero${cover ? " hero--cover" : ""}`} {...overPhoto}>
+			{cover && (
+				<img
+					className="hero__cover"
+					src={cover}
+					alt=""
+					width={1200}
+					height={675}
+					fetchPriority="high"
+					decoding="async"
+				/>
+			)}
 			<div className="hero__row">
 				{location.theme.logoUrl && (
 					<img
@@ -41,7 +66,9 @@ export function MenuHeader({
 						height={44}
 					/>
 				)}
-				<span className="hero__kicker">{t("order_from_table")}</span>
+				{!cover && (
+					<span className="hero__kicker">{t("order_from_table")}</span>
+				)}
 				<Link
 					className="chip chip--link"
 					to={`/${otherLang(lang)}${switchTo}`}

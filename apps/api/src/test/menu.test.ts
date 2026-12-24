@@ -115,6 +115,24 @@ describe.runIf(ownerUrl)("menu", () => {
 		});
 	});
 
+	it("passes the logo and cover photo to the guest menu, and nothing else from the theme", async () => {
+		const theme = {
+			coverUrl: "https://img.example/cover.webp",
+			logoUrl: "https://img.example/logo.webp",
+			internal: "not for guests",
+		};
+		await h.owner`update locations set theme = ${JSON.stringify(theme)}::jsonb where id = ${h.A.loc}`;
+		const res = await h.app.request("/v1/public/locations/a-main/menu");
+		const { location } = (await res.json()) as {
+			location: { theme: unknown };
+		};
+		expect(location.theme).toEqual({
+			coverUrl: theme.coverUrl,
+			logoUrl: theme.logoUrl,
+		});
+		await h.owner`update locations set theme = '{}'::jsonb where id = ${h.A.loc}`;
+	});
+
 	it("reports closed outside business hours", async () => {
 		const closedAllWeek = Object.fromEntries(
 			["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, []]),

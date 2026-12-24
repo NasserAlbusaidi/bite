@@ -40,6 +40,30 @@ describe("location form", () => {
 		expect(hhmmToMinutes("24:00")).toBeNull();
 	});
 
+	it("saves, clears and checks the cover photo, keeping the rest of the look", () => {
+		const cover = "https://api.bite.om/v1/uploads/o/f.webp";
+		const themed = { ...base, theme: { accent: "#1f5c45", extra: 1 } };
+		const set = parseLocationForm(
+			formFrom({ accent: "#1f5c45", coverUrl: cover }),
+			themed,
+		);
+		expect(set.ok && set.value.theme).toEqual({
+			accent: "#1f5c45",
+			extra: 1,
+			coverUrl: cover,
+		});
+		const cleared = parseLocationForm(formFrom({ accent: "#1f5c45" }), {
+			...themed,
+			theme: { ...themed.theme, coverUrl: cover },
+		});
+		expect(cleared.ok && cleared.value.theme).toEqual(themed.theme);
+		const bad = parseLocationForm(
+			formFrom({ coverUrl: "javascript:alert(1)" }),
+			base,
+		);
+		expect(!bad.ok && Object.keys(bad.errors)).toEqual(["coverUrl"]);
+	});
+
 	it("fills all seven days, blank = closed, and keeps split shifts", () => {
 		const withSplit = {
 			...base,

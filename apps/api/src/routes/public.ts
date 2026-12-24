@@ -143,6 +143,7 @@ export const publicRoutes = new Hono<AppEnv>()
 			const theme = row.loc.theme;
 			const accent = str(theme.accent);
 			const logoUrl = str(theme.logoUrl);
+			const coverUrl = str(theme.coverUrl);
 			const res: PublicMenuResponse = {
 				location: {
 					slug: row.loc.slug,
@@ -153,6 +154,7 @@ export const publicRoutes = new Hono<AppEnv>()
 					theme: {
 						...(accent ? { accent } : {}),
 						...(logoUrl ? { logoUrl } : {}),
+						...(coverUrl ? { coverUrl } : {}),
 					},
 				},
 				menu,

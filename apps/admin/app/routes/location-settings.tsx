@@ -14,7 +14,10 @@ import {
 	useFetcher,
 	useNavigation,
 } from "react-router";
+import "../menu.css";
+import { PhotoDrop } from "../components/PhotoDrop";
 import { QrCode, qrSvg } from "../components/QrCode";
+import { Thumb } from "../components/Thumb";
 import { adminApi, isDemo } from "../lib/api";
 import { type DayHours, openStatus, vatExample } from "../lib/branch-settings";
 import type { AdminDevice } from "../lib/contracts";
@@ -416,6 +419,14 @@ export default function LocationSettings({
 						</div>
 						<AccentPreview accent={v.accent} name={v.name} />
 					</div>
+					<CoverPhoto
+						saved={d.coverUrl}
+						name={v.name}
+						canUpload={!locked}
+						onChange={edited}
+					>
+						{err("coverUrl")}
+					</CoverPhoto>
 				</section>
 
 				<div className={`savebar${dirty || busy ? " savebar--on" : ""}`}>
@@ -701,6 +712,75 @@ function ReceiptPreview({
 				<span className="receipt__thanks">{t("receipt_thanks")}</span>
 			</div>
 		</figure>
+	);
+}
+
+/** The photo behind the shop's name on the guest menu: upload one or paste a link. */
+function CoverPhoto({
+	saved,
+	name,
+	canUpload,
+	onChange,
+	children,
+}: {
+	saved: string;
+	name: string;
+	/** Only owners and admins may upload; managers can still paste a link. */
+	canUpload: boolean;
+	/** The hidden field changed without a form event: re-check for edits. */
+	onChange: () => void;
+	children?: ReactNode;
+}) {
+	const { t } = useShell();
+	const [url, setUrl] = useState(saved);
+	const set = (next: string) => {
+		setUrl(next);
+		onChange();
+	};
+	return (
+		<div className="grid1">
+			<strong>{t("cover_photo")}</strong>
+			<div className="editor__photo">
+				{canUpload ? (
+					<PhotoDrop
+						url={url || null}
+						name={name || "?"}
+						className="editor__thumb"
+						onUploaded={set}
+					/>
+				) : (
+					<Thumb
+						url={url || null}
+						name={name || "?"}
+						className="editor__thumb"
+					/>
+				)}
+				<label>
+					{t("photo_or_link")}
+					<input type="hidden" name="coverUrl" value={url} />
+					<input
+						className="input"
+						type="url"
+						dir="ltr"
+						placeholder="https://"
+						// A demo-mode photo is a long data: URL; don't show it.
+						value={url.startsWith("data:") ? "" : url}
+						onChange={(e) => set(e.currentTarget.value.trim())}
+					/>
+					<span className="muted small">{t("cover_photo_hint")}</span>
+					{children}
+					{url && (
+						<button
+							type="button"
+							className="link-btn small"
+							onClick={() => set("")}
+						>
+							{t("photo_remove")}
+						</button>
+					)}
+				</label>
+			</div>
+		</div>
 	);
 }
 

@@ -325,7 +325,12 @@ export const AdminLocationSettings = AdminLocation.extend({
 		)
 		.nullable(),
 	theme: z
-		.object({ accent: z.string().optional(), logoUrl: z.url().optional() })
+		.object({
+			accent: z.string().optional(),
+			logoUrl: z.url().optional(),
+			/** Photo behind the shop's name at the top of the guest menu. */
+			coverUrl: z.url({ protocol: /^https?$/ }).optional(),
+		})
 		.catchall(z.unknown()),
 	receiptHeader: z.string().nullable(),
 	/** Guest ordering paused until this instant (null = not paused). */
